@@ -1,0 +1,43 @@
+name: build-ipa
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project
+        run: |
+          mkdir -p src
+          unzip -q ZoneSink-cloud.zip -d src
+          ls -la src/ZoneSink
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: src
+        run: xcodegen generate
+
+      - name: Build
+        working-directory: src
+        run: |
+          xcodebuild -project ZoneSink.xcodeproj -scheme ZoneSink -configuration Release -sdk iphoneos -archivePath build/ZoneSink.xcarchive archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+      - name: Package ipa
+        working-directory: src
+        run: |
+          mkdir -p build/Payload
+          cp -R build/ZoneSink.xcarchive/Products/Applications/ZoneSink.app build/Payload/
+          cd build
+          zip -qr ZoneSink-unsigned.ipa Payload
+          ls -lh ZoneSink-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZoneSink-ipa
+          path: src/build/ZoneSink-unsigned.ipa
+          if-no-files-found: error
